@@ -1,1 +1,30 @@
-# OrbitTrack
+# OrbitTrack · Starlink Signal Analytics
+
+Dashboard de demostración en español: catálogo público Starlink, TLE/NORAD, propagación SGP4, vista orbital, métricas sintéticas, mediciones manuales, alertas, misiones, arquitectura de red y análisis didáctico de atenuación. La sección Satélites incorpora vistas conceptuales de malla ISL, shells LEO/handover, SDN y cobertura celular con spot beams/phased array. Conserva la experiencia OrbitTrack.
+
+## Sitio alojado
+
+En Docker, un contenedor sirve la SPA y la API Express en el mismo origen; también puedes ejecutar ese mismo backend integrado directamente con Node.js, sin Docker. La interfaz usa `location.origin` por defecto; no apunta a `localhost` en el sitio publicado. `/api/health` sirve de readiness y `/manus-routes.json` declara la ruta de entrada. Para despliegue con Compose, usa las instrucciones de la guía `docs/extensiones-misiones-clima-docker.md`.
+
+## Ejecutar localmente
+
+Requiere Node.js 18 o posterior e Internet para consultar TLE/CDN. Desde esta carpeta ejecuta `npm start` y abre `http://localhost:3001`; también puedes usar `start-orbittrack.sh` o `start-orbittrack.bat`. El servidor Express sirve a la vez la interfaz y la API, sin Docker ni una instalación de PostgreSQL. Sin `DATABASE_URL`, las misiones y mediciones se guardan en `data/orbittrack-store.json`; el proceso debe permanecer activo en esa terminal mientras uses la aplicación.
+
+Para ejecutarlo en un servidor, instala Docker Engine y el plugin Compose, copia `.env.example` a `.env`, define una contraseña hexadecimal larga para `POSTGRES_PASSWORD` y ejecuta `docker compose up -d --build`. Compose conecta Express a PostgreSQL; misiones y mediciones manuales persisten en la base con volumen. El volumen `orbittrack_data` conserva el fallback JSON si se inicia la app sin base de datos. El puerto de OrbitTrack queda enlazado a `127.0.0.1:3001` para colocarlo detrás de un proxy inverso TLS. Los contenedores usan `restart: unless-stopped` y Docker comprueba `/api/health`; estas medidas permiten reiniciar el servicio al reiniciar el daemon o tras la salida del proceso, pero no lo mantienen disponible si el servidor o la red están apagados. El healthcheck solo marca `unhealthy`; no reinicia por sí mismo un proceso atascado.
+
+## Etiquetas y límites de datos
+
+- TLE y NORAD: catálogo público; posiciones calculadas/estimadas con SGP4, no telemetría Starlink ni estado operacional.
+- Meteorología: Open-Meteo sin clave es el proveedor predeterminado. Se puede seleccionar WeatherAPI.com mediante `WEATHER_PROVIDER` y guardar la clave solo en el entorno del backend; la integración normaliza precipitación y probabilidad horarias y totales/probabilidad diarios. Incluye ciudades de Latinoamérica, hasta 25 ubicaciones guardadas localmente y un simulador separado de intensidad de lluvia para ensayar la atenuación sin alterar la observación meteorológica. Si falla la consulta meteorológica, la interfaz muestra el proveedor alternativo disponible o un respaldo SIM claramente rotulado. Consulta la guía de extensiones para los pasos y los campos disponibles. El mapa interactivo usa teselas OpenStreetMap con atribución visible.
+- SIM: métricas de conectividad sintéticas, ubicación/clima de respaldo, trayectorias y cuatro modelos conceptuales de ingeniería (malla ISL, shells LEO/handover, SDN y haces/celdas), siempre rotulados; no son telemetría Starlink. Los diagramas de red son escenarios independientes del catálogo TLE/SGP4.
+- Misiones y mediciones manuales: la interfaz conserva una copia de trabajo en `localStorage` y sincroniza altas, cambios, duplicados y eliminaciones con Express. En desarrollo, Express persiste en archivo JSON; en Compose, utiliza PostgreSQL. El backend valida los campos operativos y conserva `customFields` en JSON para extender misiones. Ubicaciones meteorológicas y preferencias de interfaz permanecen en este navegador.
+- Terminal Starlink no está conectado. La atenuación es un modelo aproximado didáctico, no una medición RF. No se envían comandos a satélites; el proyecto no está afiliado con SpaceX/Starlink.
+
+La primera publicación es privada por defecto. No la hagas pública sin revisar que la aplicación y su API sean apropiadas para visitas anónimas: estos endpoints no incorporan autenticación por usuario. En un servidor, usa TLS y control de acceso en un proxy inverso, y configura copias de seguridad del volumen PostgreSQL.
+
+Las misiones permiten categorías libres, campos JSON, filtros por categoría/vencimiento y copia de seguridad JSON. Analítica agrega filtros por periodo/procedencia, promedios de la selección e importación de mediciones CSV. Para ver esos pasos, configurar WeatherAPI.com o desplegar con Docker en un servidor, consulta la [guía de extensiones y despliegue](docs/extensiones-misiones-clima-docker.md).
+
+
+## Automatización de demostración
+
+Cada 15 minutos se refrescan las condiciones actuales y el pronóstico meteorológico; el mapa interactivo reubica el marcador a la ciudad elegida. Las alertas se reevalúan cada 15 segundos mientras la app permanece abierta. El globo orbital y los KPI de conectividad SIM se refrescan continuamente; la gráfica de señal agrega puntos cada 10 segundos y, cuando no hay API meteorológica actual, el contexto climático sintético rota cada minuto sin sobrescribir el simulador de lluvia ni las observaciones meteorológicas. Los cuatro modelos de ingeniería en Satélites actualizan sus escenarios cada 3 segundos. Cuando la API meteorológica está disponible, se agrega una lectura local `SIM · automática` por minuto para ilustrar la analítica (no es una prueba de velocidad real). Al rotar a una ubicación se crea como máximo una misión SIM por ciudad y día; las fichas son organizativas y no son tareas de Starlink. La tabla distingue estas lecturas de las ingresadas manualmente, los KPI medidos solo agregan las manuales y el CSV exporta únicamente las manuales. Las lecturas automáticas se guardan solo en el `localStorage` del navegador; las mediciones manuales también se sincronizan con el backend cuando está disponible.
